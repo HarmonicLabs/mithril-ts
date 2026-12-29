@@ -4,8 +4,9 @@
  * `ProtocolMessage::compute_hash`, `ProtocolParameters::compute_hash`).
  *
  * Certificates are parsed from the aggregator's JSON without losing u64 precision. Unknown
- * protocol message parts, a non-legacy hash scheme and SNARK-only fields are rejected, as a
- * non-SNARK mithril-client does.
+ * protocol message parts and a non-legacy hash scheme are rejected. The SNARK aggregate
+ * verification key and the Schnorr genesis signature are ignored, as a non-SNARK mithril-client
+ * does: neither is part of the certificate hash. Ancillary SNARK data is part of it and is rejected.
  */
 
 import { bytesToHex, hexToBytes, i64be, u64be } from "./bytes";
@@ -163,7 +164,7 @@ export function decodeKeyBytes(hex: string, len: number, label: string): Uint8Ar
 export function parseCertificate(input: string | Record<string, unknown>): Certificate {
     const c = typeof input === "string" ? decode(() => parseJsonLossless(input)) : input;
     if (!isObject(c)) return bad("certificate: not an object");
-    for (const f of ["aggregate_verification_key_snark", "ancillary_prover_data", "ancillary_verifier_data", "genesis_schnorr_signature"]) {
+    for (const f of ["ancillary_prover_data", "ancillary_verifier_data"]) {
         if (c[f] != null && c[f] !== "") bad(`certificate field ${f} (SNARK) is not supported`);
     }
     return decode(() => {

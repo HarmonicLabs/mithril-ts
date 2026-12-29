@@ -48,7 +48,7 @@ const g = parseJsonLossless(await text("preview/genesis.json")) as Record<string
 describe("certificate hashing", () => {
     test("content hash and protocol message hash of every fixture and every chain certificate", async () => {
         const all = [
-            ...(await Promise.all(["preview/genesis.json", "preview/hop1.json", "preview/hop2.json", "preview/cdb.json", "preview/cdb-previous.json", "mainnet/multi.json", "mainnet/multi-previous.json"].map(cert))),
+            ...(await Promise.all(["preview/genesis.json", "preview/hop1.json", "preview/hop2.json", "preview/cdb.json", "preview/cdb-previous.json", "preview/snark-key.json", "preview/snark-key-previous.json", "mainnet/multi.json", "mainnet/multi-previous.json"].map(cert))),
             ...Object.keys(chain.certificates).map(fromChain),
         ];
         for (const c of all) {
@@ -65,10 +65,20 @@ describe("certificate hashing", () => {
         expect(rfc3339Nanos("1970-01-01T01:00:00+01:00")).toBe(0n);
     });
 
-    test("unknown protocol message parts, other hash schemes and SNARK fields are rejected", async () => {
+    test("unknown protocol message parts, other hash schemes and ancillary SNARK data are rejected", async () => {
         await expect(edited("preview/cdb.json", (c) => void (c.protocol_message.message_parts.extra = "x"))).rejects.toThrow(/unknown part/);
         await expect(edited("preview/cdb.json", (c) => void (c.protocol_message.hash_scheme = "rigid"))).rejects.toThrow(/hash_scheme/);
+        await expect(edited("preview/cdb.json", (c) => void (c.ancillary_prover_data = "00"))).rejects.toThrow(/SNARK/);
         await expect(edited("preview/cdb.json", (c) => void (c.ancillary_verifier_data = "00"))).rejects.toThrow(/SNARK/);
+    });
+
+    test("the SNARK aggregate verification key and the Schnorr genesis signature do not change the hash", async () => {
+        const c = await cert("preview/snark-key.json");
+        expect(typeof c.raw.aggregate_verification_key_snark).toBe("string");
+        const without = await edited("preview/snark-key.json", (c) => void delete c.aggregate_verification_key_snark);
+        expect(computeCertificateHash(without)).toBe(c.hash);
+        const dual = await edited("preview/genesis.json", (c) => void (c.genesis_schnorr_signature = "00".repeat(64)));
+        expect(computeCertificateHash(dual)).toBe(dual.hash);
     });
 
     test("u64 values above 2^53 survive parsing (JSON source text) and hashing", async () => {
@@ -99,12 +109,14 @@ describe("certificate verification (port of MithrilCertificateVerifier)", () => 
         verifyStandardCertificate(await cert("mainnet/multi.json"), await cert("mainnet/multi-previous.json"));
         verifyStandardCertificate(await cert("preview/hop2.json"), await cert("preview/hop1.json"));
         verifyStandardCertificate(await cert("preview/hop1.json"), await cert("preview/genesis.json"));
+        verifyStandardCertificate(await cert("preview/snark-key.json"), await cert("preview/snark-key-previous.json"));
     });
 
     test("genesis certificate verifies under the preview key only", async () => {
         const g = await cert("preview/genesis.json");
         verifyGenesisCertificate(g, previewKey);
         expect(() => verifyGenesisCertificate(g, mainnetKey)).toThrow(/CertificateGenesis/);
+        verifyGenesisCertificate(await edited("preview/genesis.json", (c) => void (c.genesis_schnorr_signature = "00".repeat(64))), previewKey);
         expect(mithrilNetworkConfig("preview").genesisVkey).toBe((await text("preview/genesis.vkey")).trim());
         expect(mithrilNetworkConfig("mainnet").genesisVkey).toBe((await text("mainnet/genesis.vkey")).trim());
     });

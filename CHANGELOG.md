@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Certificates that carry `aggregate_verification_key_snark` or `genesis_schnorr_signature` are accepted. Both
+  fields are ignored and are not part of the certificate hash, as in a mithril-client built without SNARK
+  support. `ancillary_prover_data` and `ancillary_verifier_data` are still rejected.
+
 ## 0.1.0
 
 First release, extracted from the Gerolamo and Gerolamino nodes.

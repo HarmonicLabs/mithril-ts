@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Certificates that carry `aggregate_verification_key_snark` or `genesis_schnorr_signature` are accepted. Both
   fields are ignored and are not part of the certificate hash, as in a mithril-client built without SNARK
